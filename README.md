@@ -13,17 +13,29 @@ Phần mềm dịch chữ trên màn hình game tiếng Anh sang tiếng Việt 
 - Bảng cài đặt overlay (F7): chỉnh ngay trên màn hình game, áp dụng tức thì
 
 ## Yêu cầu
-- Windows 10/11, Python 3.10+
+- Windows 10/11
 - API key Gemini (https://aistudio.google.com/apikey)
 - Game chạy ở chế độ Windowed hoặc Borderless
+- Python 3.10+ (chỉ cần khi chạy từ mã nguồn; bản đóng gói `.exe` không cần)
 
-## Cài đặt
+## Dùng bản đóng gói (không cần cài Python)
+1. Giải nén `GameTranslatorVI-<phiên bản>.zip` vào một thư mục bất kỳ (VD: `D:\GameTranslatorVI`).
+2. Chạy `GameTranslatorVI.exe`. Lần đầu, cửa sổ cài đặt hiện ra: nhập API key Gemini, chọn profile, bấm **Bắt đầu dịch**.
+3. `.env` (API key), `cache/` (bộ nhớ đệm bản dịch) và `game_translator.log` (nhật ký, xem khi có lỗi) được tạo cạnh file `.exe`; thư mục `profiles/` cũng nằm ở đó.
+
+Lưu ý:
+- Windows SmartScreen có thể cảnh báo vì file `.exe` chưa được ký số: chọn **More info → Run anyway**.
+- Nếu game chạy bằng quyền Administrator, phím tắt (F7–F10) chỉ nhận được khi chương trình cũng chạy bằng quyền Administrator (chuột phải `GameTranslatorVI.exe` → Run as administrator).
+- Khi chia sẻ cho người khác, chỉ gửi file `.zip` do `build.py` tạo ra; đừng nén lại thư mục đã chạy trên máy mình vì nó có `.env` chứa API key.
+
+## Cài đặt từ mã nguồn
 ```powershell
 pip install -r requirements.txt
 ```
 API key có thể nhập ngay trong cửa sổ cài đặt khi chạy lần đầu, chương trình sẽ tự lưu vào file `.env`. Muốn điền tay thì chép `.env.example` thành `.env` rồi điền vào dòng `GEMINI_API_KEY=...`.
 
 ## Sử dụng
+Với bản đóng gói, thay `python main.py` bằng `GameTranslatorVI.exe` (tham số giống hệt).
 ```powershell
 # Mở cửa sổ cài đặt: chọn profile, chỉnh thông số rồi bấm "Bắt đầu dịch"
 python main.py
@@ -76,10 +88,24 @@ Khi máy chủ Gemini quá tải (503), hết hạn mức (429) hoặc im lặng
 
 Bộ nhớ đệm tra gần đúng: câu OCR giống câu đã dịch từ `cache_match` trở lên (mặc định 0.9 = 90%) sẽ dùng lại bản dịch cũ, nên OCR đọc lệch vài ký tự vẫn không phải gọi lại API. Câu ngắn và câu khác con số chỉ khớp chính xác. Đặt `cache_match` = 1.0 để tắt tra gần đúng. Bộ nhớ đệm bản dịch của từng game được lưu riêng trong thư mục `cache/`, đặt tên theo file profile (VD: `profiles/example.json` → `cache/example.json`).
 
+## Đóng gói thành file .exe
+```powershell
+pip install pyinstaller
+python build.py
+```
+Kết quả nằm trong `dist/`: thư mục `GameTranslatorVI/` (chạy `GameTranslatorVI.exe`) và file nén `GameTranslatorVI-<phiên bản>.zip` để chia sẻ (khoảng 120 MB). `build.py`:
+- đóng gói dạng thư mục (`--onedir`), khởi động nhanh hơn dạng một file vì không phải giải nén mỗi lần chạy;
+- không hiện cửa sổ console; thông báo và lỗi ghi vào `game_translator.log`, lỗi khi khởi động hiện hộp thông báo;
+- kèm mô hình OCR của RapidOCR, nên máy chạy không cần tải gì thêm;
+- loại các thư viện không dùng (PyTorch, matplotlib, pandas, PyQt...) và DLL video của OpenCV để giảm dung lượng;
+- chép `profiles/`, `README.md`, `.env.example` vào cạnh file `.exe`, và dừng với báo lỗi nếu lỡ có `.env` hoặc `cache/` trong bản đóng gói.
+
 ## Cấu trúc mã
 | File | Vai trò |
 |---|---|
-| `main.py` | Điểm khởi chạy: đọc `.env`, tham số dòng lệnh, bật DPI awareness, mở cửa sổ cài đặt khi cần |
+| `main.py` | Điểm khởi chạy: đọc `.env`, tham số dòng lệnh, bật DPI awareness, mở cửa sổ cài đặt khi cần, ghi log và báo lỗi khi khởi động |
+| `build.py` | Đóng gói thành thư mục `.exe` và file `.zip` bằng PyInstaller |
+| `game_translator/paths.py` | Thư mục chương trình (nơi đặt `.env`, `profiles/`, `cache/`), đúng cả khi chạy từ `.exe` |
 | `game_translator/config.py` | Lớp `Config`: giá trị mặc định, nạp và lưu profile JSON |
 | `game_translator/settings.py` | Cài đặt: cửa sổ khi khởi động, bảng overlay khi đang chạy; lưu API key vào `.env` |
 | `game_translator/capture.py` | Chụp màn hình (`mss`), luồng theo dõi vùng chọn và phát hiện chữ đứng yên |
@@ -92,4 +118,4 @@ Bộ nhớ đệm tra gần đúng: câu OCR giống câu đã dịch từ `cach
 - [x] Tách mã thành các module (capture, ocr, translator, ui)
 - [x] File cấu hình riêng cho từng game (ngữ cảnh + thuật ngữ)
 - [x] Giao diện cài đặt
-- [ ] Đóng gói thành file .exe
+- [x] Đóng gói thành file .exe

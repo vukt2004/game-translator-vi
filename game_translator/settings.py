@@ -17,8 +17,9 @@ from tkinter import messagebox, simpledialog, ttk
 from dotenv import set_key
 
 from .config import Config
+from .paths import APP_DIR
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = APP_DIR
 PROFILES_DIR = ROOT_DIR / "profiles"
 ENV_FILE = ROOT_DIR / ".env"
 STATE_FILE = ROOT_DIR / "cache" / "settings_ui.json"  # nhớ profile dùng lần trước
