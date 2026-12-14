@@ -6,16 +6,23 @@ BG = "#111111"
 
 
 class Overlay:
-    """Khung dịch nổi trên game. Kéo chuột trái để di chuyển, chuột phải để thoát."""
+    """Khung dịch nổi trên game. Kéo chuột trái để di chuyển, chuột phải để mở menu.
+    menu_items: danh sách (nhãn, hàm) cho menu chuột phải; None là đường kẻ ngăn cách."""
 
-    def __init__(self, root, cfg, on_quit):
-        self.on_quit = on_quit
+    def __init__(self, root, cfg, menu_items):
+        self.cfg = cfg
+        self.menu = tk.Menu(root, tearoff=False)
+        for item in menu_items:
+            if item is None:
+                self.menu.add_separator()
+            else:
+                self.menu.add_command(label=item[0], command=item[1])
         win = tk.Toplevel(root)
         win.overrideredirect(True)
         win.attributes("-topmost", True)
         win.attributes("-alpha", cfg.overlay_alpha)
         win.configure(bg=BG)
-        self.label = tk.Label(win, text="F8: chọn vùng hội thoại", fg="white", bg=BG,
+        self.label = tk.Label(win, text="", fg="white", bg=BG,
                               font=(cfg.font_family, cfg.font_size), wraplength=600,
                               justify="left", padx=12, pady=6)
         self.label.pack(anchor="w")
@@ -25,7 +32,7 @@ class Overlay:
         for w in (self.label, self.status, win):
             w.bind("<ButtonPress-1>", self._start_drag)
             w.bind("<B1-Motion>", self._drag)
-            w.bind("<Button-3>", lambda e: self.on_quit())
+            w.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
         win.geometry("+50+50")
         self.win = win
         self._dx = self._dy = 0
@@ -36,6 +43,12 @@ class Overlay:
 
     def _drag(self, e):
         self.win.geometry(f"+{e.x_root - self._dx}+{e.y_root - self._dy}")
+
+    def apply_style(self):
+        """Áp dụng lại phông chữ và độ đậm sau khi đổi cài đặt."""
+        self.win.attributes("-alpha", self.cfg.overlay_alpha)
+        self.label.config(font=(self.cfg.font_family, self.cfg.font_size))
+        self.status.config(font=(self.cfg.font_family, 9))
 
     def set_text(self, text):
         self.label.config(text=text)

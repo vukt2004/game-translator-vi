@@ -16,6 +16,10 @@ def normalize(text):
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def api_key():
+    return os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+
+
 FUZZY_MIN_LEN = 12  # câu quá ngắn thì chỉ khớp chính xác (VD: "Open" và "Opens" khác nghĩa)
 
 
@@ -52,18 +56,29 @@ class Translator:
         self.cfg = cfg
         self.on_text = on_text
         self.on_status = on_status
-        # Đọc biến môi trường GEMINI_API_KEY (nếu có GOOGLE_API_KEY thì SDK ưu tiên key đó)
-        # Mặc định SDK tự thử lại tới 5 lần (chờ tối đa 60 giây/lần) khi quá tải hoặc hết hạn mức,
-        # khiến khung dịch đứng im rất lâu. Chỉ thử lại 1 lần, chờ ngắn, rồi báo lỗi để người dùng nhấn F9.
-        # timeout: Gemini im lặng quá timeout_s giây thì huỷ (tính theo từng lần chờ dữ liệu, không cắt khi chữ đang ra)
-        self.client = genai.Client(http_options=types.HttpOptions(
-            timeout=int(cfg.timeout_s * 1000),
-            retry_options=types.HttpRetryOptions(attempts=2, initial_delay=0.5, max_delay=2.0)))
+        self.client = self._make_client()
         self.lock = threading.Lock()
         self.job_id = 0
         self.history = []  # [(en, vi)]
         self.cache_path = Path(cfg.cache_file)
         self.cache = self._load_cache()
+
+    def _make_client(self):
+        # Ưu tiên GEMINI_API_KEY (key nhập ở cửa sổ cài đặt được lưu vào biến này), sau đó GOOGLE_API_KEY
+        self.api_key = api_key()
+        self.timeout_s = self.cfg.timeout_s
+        # Mặc định SDK tự thử lại tới 5 lần (chờ tối đa 60 giây/lần) khi quá tải hoặc hết hạn mức,
+        # khiến khung dịch đứng im rất lâu. Chỉ thử lại 1 lần, chờ ngắn, rồi báo lỗi để người dùng nhấn F9.
+        # timeout: Gemini im lặng quá timeout_s giây thì huỷ (tính theo từng lần chờ dữ liệu, không cắt khi chữ đang ra)
+        return genai.Client(api_key=self.api_key, http_options=types.HttpOptions(
+            timeout=int(self.timeout_s * 1000),
+            retry_options=types.HttpRetryOptions(attempts=2, initial_delay=0.5, max_delay=2.0)))
+
+    def reconfigure(self):
+        """Gọi sau khi cấu hình đổi lúc đang chạy. Các tham số khác được đọc lại từ cfg mỗi lần dịch,
+        riêng API key và thời gian chờ nằm trong client nên phải tạo client mới."""
+        if (api_key(), self.cfg.timeout_s) != (self.api_key, self.timeout_s):
+            self.client = self._make_client()  # câu đang dịch dở vẫn chạy tiếp bằng client cũ
 
     def _load_cache(self):
         try:

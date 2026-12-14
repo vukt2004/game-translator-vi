@@ -1,5 +1,6 @@
 """Cấu hình chương trình, có thể nạp từ file profile JSON của từng game."""
 import json
+import os
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
@@ -43,3 +44,24 @@ class Config:
         if "cache_file" not in data:
             cfg.cache_file = f"cache/{Path(path).stem}.json"
         return cfg
+
+    def save(self, path, merge=True):
+        """Ghi profile ra file JSON: luôn ghi bối cảnh và thuật ngữ, các tham số khác chỉ thêm khi
+        khác mặc định. merge=True: giữ thứ tự và mọi khoá đã có trong file (VD: cache_file),
+        khoá nào đã có thì chỉ cập nhật giá trị."""
+        path = Path(path)
+        data = {}
+        if merge and path.exists():
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        defaults = type(self)()
+        for f in fields(self):
+            if f.name == "cache_file":
+                continue  # để load() tự đặt theo tên file, trừ khi file đã ghi rõ
+            value = getattr(self, f.name)
+            if (f.name in data or f.name in ("game_context", "glossary")
+                    or value != getattr(defaults, f.name)):
+                data[f.name] = value
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, path)  # ghi nguyên tử
