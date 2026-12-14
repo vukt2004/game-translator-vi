@@ -2,7 +2,7 @@
 
 Phần mềm dịch chữ trên màn hình game tiếng Anh sang tiếng Việt theo thời gian thực.
 
-**Luồng xử lý:** Chụp vùng màn hình → phát hiện chữ mới → OCR (RapidOCR) → dịch bằng Claude (streaming, có ngữ cảnh) → hiển thị khung dịch nổi trên game.
+**Luồng xử lý:** Chụp vùng màn hình → phát hiện chữ mới → OCR (RapidOCR) → dịch bằng Gemini của Google (streaming, có ngữ cảnh) → hiển thị khung dịch nổi trên game.
 
 ## Tính năng
 - Tự phát hiện khi chữ thay đổi và chờ chữ đứng yên mới dịch (chống hiệu ứng chữ chạy)
@@ -12,7 +12,7 @@ Phần mềm dịch chữ trên màn hình game tiếng Anh sang tiếng Việt 
 
 ## Yêu cầu
 - Windows 10/11, Python 3.10+
-- API key Claude (https://console.anthropic.com)
+- API key Gemini (https://aistudio.google.com/apikey)
 - Game chạy ở chế độ Windowed hoặc Borderless
 
 ## Cài đặt
@@ -20,7 +20,7 @@ Phần mềm dịch chữ trên màn hình game tiếng Anh sang tiếng Việt 
 pip install -r requirements.txt
 copy .env.example .env
 ```
-Mở file `.env` và điền API key Claude vào dòng `ANTHROPIC_API_KEY=...`.
+Mở file `.env` và điền API key Gemini vào dòng `GEMINI_API_KEY=...`.
 
 ## Sử dụng
 ```powershell
@@ -29,8 +29,15 @@ python main.py
 
 # Cấu hình riêng cho một game
 python main.py --profile profiles/example.json
+
+# Silver Palace
+python main.py --profile profiles/silver_palace.json
 ```
-Mỗi game nên có một file profile riêng trong `profiles/`, chứa bối cảnh game (`game_context`), bảng thuật ngữ (`glossary`) và các tham số cần chỉnh (VD: `stable_ms`, `upscale`). Xem mẫu ở `profiles/example.json`. Bộ nhớ đệm bản dịch của từng game được lưu riêng trong thư mục `cache/`, đặt tên theo file profile (VD: `profiles/example.json` → `cache/example.json`).
+Mỗi game nên có một file profile riêng trong `profiles/`, chứa bối cảnh game (`game_context`), bảng thuật ngữ (`glossary`) và các tham số cần chỉnh (VD: `stable_ms`, `upscale`). Xem mẫu ở `profiles/example.json`. Có sẵn `profiles/silver_palace.json` cho game Silver Palace, soạn từ thông tin trên trang chủ chính thức của game.
+
+Model mặc định là `gemini-4-hydrogen` với `thinking_level` = `low`: model nhanh, dùng được với gói miễn phí, hợp với dịch thời gian thực. Muốn dịch kỹ hơn (chậm hơn) thì tăng `thinking_level` lên `medium` hoặc `high` trong profile. `gemini-4-neon` và `gemini-4-carbon` cần bật thanh toán (gói trả phí) trên Google AI Studio; Carbon là model suy luận sâu nên quá chậm cho dịch thời gian thực.
+
+Khi máy chủ Gemini quá tải (503) hoặc hết hạn mức (429), khung dịch sẽ báo lỗi ngay; nhấn F9 để thử lại. Bộ nhớ đệm bản dịch của từng game được lưu riêng trong thư mục `cache/`, đặt tên theo file profile (VD: `profiles/example.json` → `cache/example.json`).
 
 | Phím | Chức năng |
 |---|---|
@@ -46,7 +53,7 @@ Mỗi game nên có một file profile riêng trong `profiles/`, chứa bối c�
 | `game_translator/config.py` | Lớp `Config`: giá trị mặc định và nạp profile JSON |
 | `game_translator/capture.py` | Chụp màn hình (`mss`), luồng theo dõi vùng chọn và phát hiện chữ đứng yên |
 | `game_translator/ocr.py` | Nhận dạng chữ bằng RapidOCR |
-| `game_translator/translator.py` | Dịch bằng Claude (streaming, ngữ cảnh hội thoại, thuật ngữ) và bộ nhớ đệm |
+| `game_translator/translator.py` | Dịch bằng Gemini (streaming, ngữ cảnh hội thoại, thuật ngữ) và bộ nhớ đệm |
 | `game_translator/overlay.py` | Khung dịch nổi và màn hình chọn vùng (tkinter) |
 | `game_translator/app.py` | Điều phối: phím tắt, hàng đợi sự kiện, nối các module với nhau |
 

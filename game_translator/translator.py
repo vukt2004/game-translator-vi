@@ -1,4 +1,4 @@
-"""Dịch bằng Claude (streaming, có ngữ cảnh hội thoại) kèm bộ nhớ đệm."""
+"""Dịch bằng Gemini (streaming, có ngữ cảnh hội thoại) kèm bộ nhớ đệm."""
 import json
 import os
 import re
@@ -6,7 +6,8 @@ import threading
 import time
 from pathlib import Path
 
-import anthropic
+from google import genai
+from google.genai import errors, types
 
 
 def normalize(text):
@@ -20,7 +21,11 @@ class Translator:
         self.cfg = cfg
         self.on_text = on_text
         self.on_status = on_status
-        self.client = anthropic.Anthropic()  # đọc biến môi trường ANTHROPIC_API_KEY
+        # Đọc biến môi trường GEMINI_API_KEY (nếu có GOOGLE_API_KEY thì SDK ưu tiên key đó)
+        # Mặc định SDK tự thử lại tới 5 lần (chờ tối đa 60 giây/lần) khi quá tải hoặc hết hạn mức,
+        # khiến khung dịch đứng im rất lâu. Chỉ thử lại 1 lần, chờ ngắn, rồi báo lỗi để người dùng nhấn F9.
+        self.client = genai.Client(http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(attempts=2, initial_delay=0.5, max_delay=2.0)))
         self.lock = threading.Lock()
         self.job_id = 0
         self.history = []  # [(en, vi)]
@@ -84,19 +89,35 @@ class Translator:
         t0 = time.perf_counter()
         first_ms, out = None, ""
         try:
-            with self.client.messages.stream(
+            stream = self.client.models.generate_content_stream(
                 model=self.cfg.model,
-                max_tokens=1024,
-                system=self._system_prompt(),
-                messages=[{"role": "user", "content": self._user_prompt(text)}],
-            ) as stream:
-                for chunk in stream.text_stream:
-                    if job != self.job_id:  # đã có câu mới -> bỏ câu này
-                        return
-                    if first_ms is None:
-                        first_ms = (time.perf_counter() - t0) * 1000
-                    out += chunk
-                    self.on_text(out)
+                contents=self._user_prompt(text),
+                config=types.GenerateContentConfig(
+                    system_instruction=self._system_prompt(),
+                    # Với Gemini, giới hạn này tính cả token "suy nghĩ" nên để rộng hơn 1024
+                    max_output_tokens=2048,
+                    thinking_config=types.ThinkingConfig(thinking_level=self.cfg.thinking_level),
+                ),
+            )
+            for chunk in stream:
+                if job != self.job_id:  # đã có câu mới -> bỏ câu này
+                    return
+                piece = chunk.text  # có thể là None (chunk không chứa chữ)
+                if not piece:
+                    continue
+                if first_ms is None:
+                    first_ms = (time.perf_counter() - t0) * 1000
+                out += piece
+                self.on_text(out)
+        except errors.APIError as e:
+            if job == self.job_id:
+                if e.code == 429:
+                    self.on_text("Lỗi dịch: đã hết hạn mức gọi API của Gemini (429). Đợi một lát rồi nhấn F9.")
+                elif e.code in (500, 503, 504):
+                    self.on_text(f"Lỗi dịch: máy chủ Gemini đang quá tải ({e.code}). Nhấn F9 để thử lại.")
+                else:
+                    self.on_text(f"Lỗi dịch: {e}")
+            return
         except Exception as e:
             if job == self.job_id:
                 self.on_text(f"Lỗi dịch: {e}")
@@ -104,6 +125,10 @@ class Translator:
 
         out = out.strip()
         total_ms = (time.perf_counter() - t0) * 1000
+        if not out:  # VD: bị bộ lọc an toàn chặn -> không lưu chuỗi rỗng vào bộ nhớ đệm
+            if job == self.job_id:
+                self.on_text("Lỗi dịch: Gemini không trả về bản dịch (nhấn F9 để thử lại)")
+            return
         with self.lock:
             self.cache[key] = out
             try:

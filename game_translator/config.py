@@ -8,7 +8,10 @@ from pathlib import Path
 class Config:
     game_context: str = "Game tiếng Anh. Lời thoại tự nhiên, đời thường."
     glossary: dict = field(default_factory=dict)  # tiếng Anh -> cách dịch cố định
-    model: str = "claude-haiku-5-5"  # muốn dịch hay hơn (chậm hơn): "claude-sonnet-5-5"
+    # gemini-4-hydrogen: nhanh, dùng được với gói miễn phí -> hợp với dịch thời gian thực.
+    # gemini-4-neon (kỹ hơn, chậm hơn) và gemini-4-carbon (suy luận sâu, chậm) cần gói trả phí.
+    model: str = "gemini-4-hydrogen"
+    thinking_level: str = "low"      # mức "suy nghĩ" của Gemini: low (nhanh) ... high (kỹ, chậm)
     context_lines: int = 4           # số câu trước gửi kèm để giữ mạch hội thoại
     cache_file: str = "cache/default.json"
     poll_ms: int = 100               # tần suất kiểm tra màn hình

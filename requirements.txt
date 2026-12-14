@@ -2,7 +2,7 @@ rapidocr
 onnxruntime
 mss
 keyboard
-anthropic
+google-genai
 numpy
 opencv-python
 python-dotenv

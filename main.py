@@ -19,9 +19,9 @@ def main():
     parser.add_argument("--profile", help="đường dẫn file profile JSON, VD: profiles/example.json")
     args = parser.parse_args()
 
-    # Kiểm tra key TRƯỚC khi tạo client Anthropic
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("Chưa có ANTHROPIC_API_KEY. Tạo file .env theo mẫu .env.example rồi chạy lại.")
+    # Kiểm tra key TRƯỚC khi tạo client Gemini (SDK báo lỗi ngay khi khởi tạo nếu thiếu key)
+    if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
+        print("Chưa có GEMINI_API_KEY. Tạo file .env theo mẫu .env.example rồi chạy lại.")
         sys.exit(1)
 
     # Sửa lệch toạ độ khi Windows bật scale 125%/150%. PHẢI chạy trước khi tạo cửa sổ tkinter.
