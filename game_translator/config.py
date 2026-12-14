@@ -1,0 +1,40 @@
+"""Cấu hình chương trình, có thể nạp từ file profile JSON của từng game."""
+import json
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+
+
+@dataclass
+class Config:
+    game_context: str = "Game tiếng Anh. Lời thoại tự nhiên, đời thường."
+    glossary: dict = field(default_factory=dict)  # tiếng Anh -> cách dịch cố định
+    model: str = "claude-haiku-5-5"  # muốn dịch hay hơn (chậm hơn): "claude-sonnet-5-5"
+    context_lines: int = 4           # số câu trước gửi kèm để giữ mạch hội thoại
+    cache_file: str = "cache/default.json"
+    poll_ms: int = 100               # tần suất kiểm tra màn hình
+    stable_ms: int = 250             # chữ đứng yên bao lâu thì mới OCR (chống chữ chạy)
+    diff_threshold: float = 2.0      # độ nhạy phát hiện thay đổi (nhỏ = nhạy hơn)
+    min_ocr_score: float = 0.6       # bỏ các dòng OCR có độ tin cậy thấp
+    upscale: float = 1.0             # tăng lên 1.5–2.0 nếu chữ trong game nhỏ
+    similar_skip: float = 0.92       # chữ giống câu trước >= 92% thì coi như chưa đổi
+    font_family: str = "Segoe UI"
+    font_size: int = 14
+    overlay_alpha: float = 0.9
+
+    @classmethod
+    def load(cls, path=None):
+        cfg = cls()
+        if not path:
+            return cfg
+        # utf-8-sig: đọc được cả file lưu từ Notepad có BOM
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        valid = {f.name for f in fields(cls)}
+        for key, value in data.items():
+            if key in valid:
+                setattr(cfg, key, value)
+            else:
+                print(f"[config] Bỏ qua khoá không hợp lệ: {key}")
+        # Mỗi profile có file bộ nhớ đệm riêng, VD: profiles/example.json -> cache/example.json
+        if "cache_file" not in data:
+            cfg.cache_file = f"cache/{Path(path).stem}.json"
+        return cfg

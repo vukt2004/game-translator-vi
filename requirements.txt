@@ -5,3 +5,4 @@ keyboard
 anthropic
 numpy
 opencv-python
+python-dotenv

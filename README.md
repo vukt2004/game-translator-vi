@@ -16,16 +16,22 @@ Phần mềm dịch chữ trên màn hình game tiếng Anh sang tiếng Việt 
 - Game chạy ở chế độ Windowed hoặc Borderless
 
 ## Cài đặt
-```bash
+```powershell
 pip install -r requirements.txt
-setx ANTHROPIC_API_KEY "sk-ant-..."
+copy .env.example .env
 ```
-Mở lại cửa sổ dòng lệnh sau khi đặt key.
+Mở file `.env` và điền API key Claude vào dòng `ANTHROPIC_API_KEY=...`.
 
 ## Sử dụng
-```bash
-python game_translator.py
+```powershell
+# Cấu hình mặc định
+python main.py
+
+# Cấu hình riêng cho một game
+python main.py --profile profiles/example.json
 ```
+Mỗi game nên có một file profile riêng trong `profiles/`, chứa bối cảnh game (`game_context`), bảng thuật ngữ (`glossary`) và các tham số cần chỉnh (VD: `stable_ms`, `upscale`). Xem mẫu ở `profiles/example.json`. Bộ nhớ đệm bản dịch của từng game được lưu riêng trong thư mục `cache/`, đặt tên theo file profile (VD: `profiles/example.json` → `cache/example.json`).
+
 | Phím | Chức năng |
 |---|---|
 | F8 | Chọn vùng hội thoại |
@@ -33,8 +39,19 @@ python game_translator.py
 | F10 | Tạm dừng / tiếp tục tự động dịch |
 | Chuột phải vào khung dịch | Thoát |
 
+## Cấu trúc mã
+| File | Vai trò |
+|---|---|
+| `main.py` | Điểm khởi chạy: đọc `.env`, tham số dòng lệnh, kiểm tra API key, bật DPI awareness |
+| `game_translator/config.py` | Lớp `Config`: giá trị mặc định và nạp profile JSON |
+| `game_translator/capture.py` | Chụp màn hình (`mss`), luồng theo dõi vùng chọn và phát hiện chữ đứng yên |
+| `game_translator/ocr.py` | Nhận dạng chữ bằng RapidOCR |
+| `game_translator/translator.py` | Dịch bằng Claude (streaming, ngữ cảnh hội thoại, thuật ngữ) và bộ nhớ đệm |
+| `game_translator/overlay.py` | Khung dịch nổi và màn hình chọn vùng (tkinter) |
+| `game_translator/app.py` | Điều phối: phím tắt, hàng đợi sự kiện, nối các module với nhau |
+
 ## Lộ trình
-- [ ] Tách mã thành các module (capture, ocr, translator, ui)
-- [ ] File cấu hình riêng cho từng game (ngữ cảnh + thuật ngữ)
+- [x] Tách mã thành các module (capture, ocr, translator, ui)
+- [x] File cấu hình riêng cho từng game (ngữ cảnh + thuật ngữ)
 - [ ] Giao diện cài đặt
 - [ ] Đóng gói thành file .exe
