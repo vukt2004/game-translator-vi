@@ -3,7 +3,9 @@ Cách dùng:  python build.py
 Kết quả:
   dist/GameTranslatorVI/          thư mục chương trình (chạy GameTranslatorVI.exe)
   dist/GameTranslatorVI-<phiên bản>.zip   bản nén để chia sẻ
-Bản đóng gói KHÔNG chứa .env (API key) và cache/ của máy này."""
+Bản đóng gói KHÔNG chứa .env (API key) và cache/ của máy này.
+Nếu đang dùng chương trình thẳng từ dist/GameTranslatorVI/, dữ liệu của bạn trong đó (.env, cache/,
+profile đã sửa) được cất sang chỗ khác trong lúc đóng gói rồi trả lại, không bị mất."""
 import shutil
 import subprocess
 import sys
@@ -24,8 +26,73 @@ EXCLUDES = [
     "PyQt5", "PyQt6", "PySide2", "PySide6",
 ]
 
+# Dữ liệu người dùng sinh ra khi chạy thẳng từ dist/GameTranslatorVI/: PyInstaller xoá cả thư mục
+# trước khi đóng gói, nên phải cất đi rồi trả lại (sau khi đã nén xong bản sạch để chia sẻ)
+USER_DATA = [".env", "cache", "profiles", "game_translator.log"]
+BACKUP = DIST / "_du_lieu_tam"
+
+
+def app_running():
+    exe = APP / f"{NAME}.exe"
+    if not exe.exists():
+        return False
+    try:
+        with open(exe, "r+b"):  # Windows không cho mở ghi file .exe đang chạy
+            return False
+    except PermissionError:
+        return True
+
+
+def backup_user_data():
+    if BACKUP.exists():
+        raise SystemExit(f"Thư mục {BACKUP} còn sót từ lần đóng gói trước bị lỗi. Chép dữ liệu trong đó "
+                         f"(.env, cache, profiles) về {APP} nếu cần, xoá thư mục đó rồi chạy lại.")
+    moved = []
+    for name in USER_DATA:
+        if (APP / name).exists():
+            BACKUP.mkdir(parents=True, exist_ok=True)
+            shutil.move(APP / name, BACKUP / name)
+            moved.append(name)
+    if moved:
+        print(f"Đã cất tạm dữ liệu người dùng: {', '.join(moved)}")
+    return moved
+
+
+def restore_user_data(moved):
+    APP.mkdir(parents=True, exist_ok=True)
+    for name in moved:
+        src, dst = BACKUP / name, APP / name
+        if name == "profiles":
+            # Profile bạn đã sửa hoặc tạo thêm được giữ, kể cả khi mã nguồn có bản khác
+            dst.mkdir(exist_ok=True)
+            for f in src.iterdir():
+                if (dst / f.name).exists() and (dst / f.name).read_bytes() != f.read_bytes():
+                    print(f"  Giữ bản profiles/{f.name} của bạn (bản trong mã nguồn khác, xem thư mục profiles/ của dự án)")
+                shutil.copy2(f, dst / f.name)
+            shutil.rmtree(src)
+        else:
+            if dst.is_dir():
+                shutil.rmtree(dst)
+            elif dst.exists():
+                dst.unlink()
+            shutil.move(src, dst)
+    if BACKUP.exists() and not any(BACKUP.iterdir()):
+        BACKUP.rmdir()
+    if moved:
+        print(f"Đã trả lại dữ liệu người dùng vào {APP}")
+
 
 def main():
+    if app_running():
+        raise SystemExit(f"{NAME}.exe trong {APP} đang chạy: hãy thoát chương trình rồi chạy lại build.py.")
+    moved = backup_user_data()
+    try:
+        build()
+    finally:
+        restore_user_data(moved)
+
+
+def build():
     cmd = [
         sys.executable, "-m", "PyInstaller", "main.py",
         "--name", NAME,

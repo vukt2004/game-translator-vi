@@ -25,7 +25,8 @@ Phần mềm dịch chữ trên màn hình game tiếng Anh sang tiếng Việt 
 
 Lưu ý:
 - Windows SmartScreen có thể cảnh báo vì file `.exe` chưa được ký số: chọn **More info → Run anyway**.
-- Nếu game chạy bằng quyền Administrator, phím tắt (F7–F10) chỉ nhận được khi chương trình cũng chạy bằng quyền Administrator (chuột phải `GameTranslatorVI.exe` → Run as administrator).
+- Nếu game chạy bằng quyền Administrator (VD: Silver Palace), phím tắt (F7–F10, Ctrl+F10) chỉ nhận được khi chương trình cũng chạy bằng quyền Administrator (chuột phải `GameTranslatorVI.exe` → Run as administrator). Khi chưa có quyền, vẫn dùng được menu chuột phải trên khung dịch.
+- Không thoát được bằng Ctrl+F10 hay menu chuột phải: mở Task Manager (Ctrl+Shift+Esc), chuột phải **GameTranslatorVI** → **End task**. Bản dịch đã xong vẫn được giữ trong bộ nhớ đệm.
 - Khi chia sẻ cho người khác, chỉ gửi file `.zip` do `build.py` tạo ra; đừng nén lại thư mục đã chạy trên máy mình vì nó có `.env` chứa API key.
 
 ## Cài đặt từ mã nguồn
@@ -45,7 +46,7 @@ python main.py --profile profiles/silver_palace.json
 ```
 Lần sau mở `python main.py`, cửa sổ cài đặt tự chọn sẵn profile đã dùng lần trước. Nếu chưa có API key thì cửa sổ cài đặt luôn hiện ra, kể cả khi có `--profile`.
 
-Sau khi bắt đầu, nhấn **F8** rồi kéo chuột quanh khung hội thoại của game. Từ đó chương trình tự dịch mỗi khi chữ trong vùng đó thay đổi.
+Sau khi bắt đầu, nhấn **F8** rồi kéo chuột quanh khung hội thoại của game. Từ đó chương trình tự dịch mỗi khi chữ trong vùng đó thay đổi. Khung dịch tự đặt ngay phía trên hoặc phía dưới vùng chọn (bên nào còn chỗ trên màn hình), không che khung thoại.
 
 | Phím | Chức năng |
 |---|---|
@@ -53,6 +54,7 @@ Sau khi bắt đầu, nhấn **F8** rồi kéo chuột quanh khung hội thoại
 | F8 | Chọn vùng hội thoại (kéo chuột, Esc để huỷ) |
 | F9 | Dịch lại ngay (bỏ qua bộ nhớ đệm) |
 | F10 | Tạm dừng / tiếp tục tự động dịch |
+| Ctrl+F10 | Thoát chương trình |
 | Kéo chuột trái vào khung dịch | Di chuyển khung dịch |
 | Chuột phải vào khung dịch | Mở menu: cài đặt, chọn vùng, dịch lại, tạm dừng, thoát |
 

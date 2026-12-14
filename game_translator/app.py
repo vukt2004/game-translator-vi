@@ -37,7 +37,7 @@ class App:
             ("Dịch lại  (F9)", self.manual_translate),
             ("Tạm dừng / tiếp tục  (F10)", self.toggle_auto),
             None,
-            ("Thoát", self.quit),
+            ("Thoát  (Ctrl+F10)", self.quit),
         ])
         self.overlay.set_text("Đang khởi tạo OCR...")
         self.root.update()  # hiện khung dịch ngay, khởi tạo OCR mất vài giây
@@ -56,6 +56,8 @@ class App:
         keyboard.add_hotkey("f8", lambda: self.events.put(("cmd", "select")))
         keyboard.add_hotkey("f9", lambda: self.events.put(("cmd", "manual")))
         keyboard.add_hotkey("f10", lambda: self.events.put(("cmd", "toggle")))
+        # Thư viện keyboard so khớp đúng cả tổ hợp phím đang nhấn: Ctrl+F10 không kích hoạt F10
+        keyboard.add_hotkey("ctrl+f10", lambda: self.events.put(("cmd", "quit")))
 
         ScreenWatcher(
             cfg,
@@ -93,8 +95,11 @@ class App:
     def _on_region_selected(self, region):
         self.last_text = ""
         self.region = region
-        self.overlay.place_below(region)
-        self.overlay.set_text("Đã chọn vùng. Đang theo dõi...")
+        if self.overlay.place_near(region):
+            self.overlay.set_text("Đã chọn vùng. Đang theo dõi...")
+        else:
+            self.overlay.set_text("Vùng chọn gần kín màn hình nên khung dịch phải đè lên nó: OCR có thể "
+                                  "đọc nhầm cả bản dịch. Nhấn F8 chọn vùng nhỏ hơn, chỉ quanh khung thoại.")
 
     def toggle_auto(self):
         self.auto = not self.auto
@@ -148,6 +153,8 @@ class App:
                         self.manual_translate()
                     elif val == "toggle":
                         self.toggle_auto()
+                    elif val == "quit":
+                        self.quit()
                 elif kind == "text":
                     self.overlay.set_text(val)
                 elif kind == "status":

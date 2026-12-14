@@ -5,6 +5,7 @@ Phím tắt:
   F8  : chọn vùng hội thoại (kéo chuột, Esc huỷ)
   F9  : dịch lại ngay vùng hiện tại (bỏ qua bộ nhớ đệm)
   F10 : tạm dừng / tiếp tục tự động dịch
+  Ctrl+F10 : thoát chương trình
   Chuột phải vào khung dịch: menu (cài đặt, thoát...) | Kéo chuột trái: di chuyển khung
 """
 import argparse
