@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Bí mật: KHÔNG BAO GIỜ đẩy API key lên GitHub
+.env
+
+# Dữ liệu sinh ra khi chạy
+translation_cache.json
+*.tmp
+
+# Đóng gói .exe
+build/
+dist/
+*.spec

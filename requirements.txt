@@ -1,0 +1,7 @@
+rapidocr
+onnxruntime
+mss
+keyboard
+anthropic
+numpy
+opencv-python
