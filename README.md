@@ -37,7 +37,9 @@ Mỗi game nên có một file profile riêng trong `profiles/`, chứa bối c�
 
 Model mặc định là `gemini-4-hydrogen` với `thinking_level` = `low`: model nhanh, dùng được với gói miễn phí, hợp với dịch thời gian thực. Muốn dịch kỹ hơn (chậm hơn) thì tăng `thinking_level` lên `medium` hoặc `high` trong profile. `gemini-4-neon` và `gemini-4-carbon` cần bật thanh toán (gói trả phí) trên Google AI Studio; Carbon là model suy luận sâu nên quá chậm cho dịch thời gian thực.
 
-Khi máy chủ Gemini quá tải (503) hoặc hết hạn mức (429), khung dịch sẽ báo lỗi ngay; nhấn F9 để thử lại. Bộ nhớ đệm bản dịch của từng game được lưu riêng trong thư mục `cache/`, đặt tên theo file profile (VD: `profiles/example.json` → `cache/example.json`).
+Khi máy chủ Gemini quá tải (503), hết hạn mức (429) hoặc im lặng quá `timeout_s` giây (mặc định 15), khung dịch sẽ báo lỗi; nhấn F9 để thử lại.
+
+Bộ nhớ đệm tra gần đúng: câu OCR giống câu đã dịch từ `cache_match` trở lên (mặc định 0.9 = 90%) sẽ dùng lại bản dịch cũ, nên OCR đọc lệch vài ký tự vẫn không phải gọi lại API. Câu ngắn và câu khác con số chỉ khớp chính xác. Đặt `cache_match` = 1.0 để tắt tra gần đúng. Bộ nhớ đệm bản dịch của từng game được lưu riêng trong thư mục `cache/`, đặt tên theo file profile (VD: `profiles/example.json` → `cache/example.json`).
 
 | Phím | Chức năng |
 |---|---|

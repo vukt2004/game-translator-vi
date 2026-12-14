@@ -1,4 +1,5 @@
 """Dịch bằng Gemini (streaming, có ngữ cảnh hội thoại) kèm bộ nhớ đệm."""
+import difflib
 import json
 import os
 import re
@@ -15,6 +16,36 @@ def normalize(text):
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+FUZZY_MIN_LEN = 12  # câu quá ngắn thì chỉ khớp chính xác (VD: "Open" và "Opens" khác nghĩa)
+
+
+def _digits(text):
+    return re.findall(r"\d+", text)
+
+
+def fuzzy_lookup(cache, key, threshold):
+    """Tìm câu gần giống nhất trong bộ nhớ đệm, để câu OCR đọc lệch vài ký tự vẫn dùng lại được.
+    Trả về (bản dịch, độ giống) hoặc (None, 0)."""
+    if threshold >= 1.0 or len(key) < FUZZY_MIN_LEN:
+        return None, 0.0
+    digits = _digits(key)
+    sm = difflib.SequenceMatcher(None, autojunk=False)
+    sm.set_seq2(key)  # SequenceMatcher lưu sẵn phân tích của seq2 -> nhanh khi so với nhiều câu
+    best, best_ratio = None, threshold
+    for cand, vi in cache.items():
+        # Lọc nhanh theo độ dài trước khi so chi tiết
+        if 2 * min(len(cand), len(key)) / (len(cand) + len(key)) < best_ratio:
+            continue
+        sm.set_seq1(cand)
+        if sm.real_quick_ratio() < best_ratio or sm.quick_ratio() < best_ratio:
+            continue
+        r = sm.ratio()
+        # Con số phải khớp tuyệt đối: "Collect 10" và "Collect 20" là hai câu khác nhau
+        if r >= best_ratio and _digits(cand) == digits:
+            best, best_ratio = vi, r
+    return (best, best_ratio) if best is not None else (None, 0.0)
+
+
 class Translator:
     def __init__(self, cfg, on_text, on_status):
         # on_text / on_status có thể bị gọi từ luồng phụ
@@ -24,7 +55,9 @@ class Translator:
         # Đọc biến môi trường GEMINI_API_KEY (nếu có GOOGLE_API_KEY thì SDK ưu tiên key đó)
         # Mặc định SDK tự thử lại tới 5 lần (chờ tối đa 60 giây/lần) khi quá tải hoặc hết hạn mức,
         # khiến khung dịch đứng im rất lâu. Chỉ thử lại 1 lần, chờ ngắn, rồi báo lỗi để người dùng nhấn F9.
+        # timeout: Gemini im lặng quá timeout_s giây thì huỷ (tính theo từng lần chờ dữ liệu, không cắt khi chữ đang ra)
         self.client = genai.Client(http_options=types.HttpOptions(
+            timeout=int(cfg.timeout_s * 1000),
             retry_options=types.HttpRetryOptions(attempts=2, initial_delay=0.5, max_delay=2.0)))
         self.lock = threading.Lock()
         self.job_id = 0
@@ -77,11 +110,18 @@ class Translator:
         with self.lock:
             self.job_id += 1
             job = self.job_id
-            cached = None if force else self.cache.get(key)
+            cached, ratio = None, 1.0
+            if not force:
+                cached = self.cache.get(key)
+                if cached is None:
+                    cached, ratio = fuzzy_lookup(self.cache, key, self.cfg.cache_match)
         if cached is not None:
             self._remember(text, cached)
             self.on_text(cached)
-            self.on_status(f"OCR {ocr_ms:.0f} ms · lấy từ bộ nhớ đệm")
+            if ratio < 1.0:
+                self.on_status(f"OCR {ocr_ms:.0f} ms · lấy từ bộ nhớ đệm (giống {ratio:.0%})")
+            else:
+                self.on_status(f"OCR {ocr_ms:.0f} ms · lấy từ bộ nhớ đệm")
             return
         threading.Thread(target=self._run, args=(job, text, key, ocr_ms), daemon=True).start()
 
@@ -120,7 +160,10 @@ class Translator:
             return
         except Exception as e:
             if job == self.job_id:
-                self.on_text(f"Lỗi dịch: {e}")
+                if "Timeout" in type(e).__name__:  # httpx.ReadTimeout, ConnectTimeout...
+                    self.on_text("Lỗi dịch: Gemini không phản hồi (quá thời gian chờ). Nhấn F9 để thử lại.")
+                else:
+                    self.on_text(f"Lỗi dịch: {e}")
             return
 
         out = out.strip()

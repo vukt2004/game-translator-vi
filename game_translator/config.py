@@ -14,6 +14,8 @@ class Config:
     thinking_level: str = "low"      # mức "suy nghĩ" của Gemini: low (nhanh) ... high (kỹ, chậm)
     context_lines: int = 4           # số câu trước gửi kèm để giữ mạch hội thoại
     cache_file: str = "cache/default.json"
+    cache_match: float = 0.9         # câu OCR giống câu trong bộ nhớ đệm >= 90% thì dùng lại bản dịch (1.0 = chỉ khớp chính xác)
+    timeout_s: float = 15.0          # Gemini im lặng quá lâu thì báo lỗi (SDK thử lại 1 lần -> chờ tối đa ~2 lần)
     poll_ms: int = 100               # tần suất kiểm tra màn hình
     stable_ms: int = 250             # chữ đứng yên bao lâu thì mới OCR (chống chữ chạy)
     diff_threshold: float = 2.0      # độ nhạy phát hiện thay đổi (nhỏ = nhạy hơn)
